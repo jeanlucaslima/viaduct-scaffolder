@@ -17,16 +17,18 @@ program
   .description('Scaffold a production-ready Viaduct starter project')
   .version('0.1.0')
   .argument('[directory]', 'Target directory for the project')
-  .option('--template <name>', 'Template to use', 'cli-basic')
-  .option('--package <name>', 'Package name', 'com.example.viadapp')
+  .option('--template <name>', 'Template to use')
+  .option('--package <name>', 'Package name')
   .option('--gradle <version>', 'Gradle version')
   .option('--kotlin <version>', 'Kotlin version')
   .option('--java <version>', 'Java version')
   .option('--viaduct <version>', 'Viaduct version')
-  .option('--mise/--no-mise', 'Use mise for toolchain management')
-  .option('--ci <type>', 'CI workflow type (github|none)', 'github')
-  .option('--git/--no-git', 'Initialize git repository')
-  .option('--license <type>', 'License type (mit|none)', 'mit')
+  .option('--mise', 'Use mise for toolchain management')
+  .option('--no-mise', 'Do not use mise for toolchain management')
+  .option('--ci <type>', 'CI workflow type (github|none)')
+  .option('--git', 'Initialize git repository')
+  .option('--no-git', 'Do not initialize git repository')
+  .option('--license <type>', 'License type (mit|none)')
   .option('--author <name>', 'Author name for license')
   .option('--verify', 'Run gradlew build and example query')
   .option('--yes', 'Skip prompts and use defaults')
@@ -38,6 +40,7 @@ program
     } catch (error) {
       if (error instanceof Error) {
         log.error(error.message);
+        console.error(error.stack);
         process.exit(1);
       }
       throw error;
@@ -64,6 +67,7 @@ async function main(directory: string | undefined, cliOptions: any): Promise<voi
       placeholder: 'my-viaduct-app',
       validate: (value) => {
         if (!value) return 'Directory is required';
+        return undefined;
       },
     });
     targetDir = path.resolve(process.cwd(), dirInput as string);
@@ -80,9 +84,9 @@ async function main(directory: string | undefined, cliOptions: any): Promise<voi
     kotlin: cliOptions.kotlin || defaults.kotlin,
     java: cliOptions.java || defaults.java,
     viaduct: cliOptions.viaduct || defaults.viaduct,
-    mise: cliOptions.mise,
+    mise: cliOptions.mise !== undefined ? cliOptions.mise : true,
     ci: cliOptions.ci as 'github' | 'none',
-    git: cliOptions.git,
+    git: cliOptions.git !== undefined ? cliOptions.git : true,
     license: cliOptions.license as 'mit' | 'none',
     author: cliOptions.author || '',
     verify: cliOptions.verify || false,
@@ -94,7 +98,16 @@ async function main(directory: string | undefined, cliOptions: any): Promise<voi
   // Prompt for missing options if not in --yes mode
   let finalOptions: ScaffoldOptions;
   if (cliOptions.yes) {
-    finalOptions = initialOptions as ScaffoldOptions;
+    // When using --yes, ensure all required fields have defaults
+    finalOptions = {
+      ...initialOptions,
+      template: initialOptions.template || 'cli-basic',
+      packageName: initialOptions.packageName || 'com.example.viadapp',
+      ci: initialOptions.ci || 'github',
+      license: initialOptions.license || 'mit',
+      mise: initialOptions.mise !== undefined ? initialOptions.mise : true,
+      git: initialOptions.git !== undefined ? initialOptions.git : true,
+    } as ScaffoldOptions;
   } else {
     const prompted = await promptForOptions(initialOptions);
     finalOptions = { ...initialOptions, ...prompted } as ScaffoldOptions;
@@ -184,7 +197,7 @@ async function main(directory: string | undefined, cliOptions: any): Promise<voi
   }
 
   // Print next steps
-  const nextSteps = buildNextStepsMessage(finalOptions, pm, wrapperInstalled);
+  const nextSteps = buildNextStepsMessage(finalOptions, wrapperInstalled);
   note(nextSteps, 'Next steps');
 
   outro('Done! Happy coding with Viaduct!');
@@ -192,7 +205,6 @@ async function main(directory: string | undefined, cliOptions: any): Promise<voi
 
 function buildNextStepsMessage(
   options: ScaffoldOptions,
-  pm: string,
   wrapperInstalled: boolean
 ): string {
   const steps: string[] = [];

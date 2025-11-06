@@ -1,4 +1,4 @@
-import * as fs from 'fs-extra';
+import fs from 'fs-extra';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import Mustache from 'mustache';
@@ -12,7 +12,7 @@ export async function copyTemplateDir(
   templateName: string,
   targetDir: string
 ): Promise<void> {
-  const templateDir = path.resolve(__dirname, '../../templates', templateName);
+  const templateDir = path.resolve(__dirname, '../templates', templateName);
 
   if (!(await fs.pathExists(templateDir))) {
     throw new Error(`Template '${templateName}' not found at ${templateDir}`);

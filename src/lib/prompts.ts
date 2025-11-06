@@ -35,6 +35,7 @@ export async function promptForOptions(
         if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$/.test(value)) {
           return 'Invalid package name format (use lowercase, dots for hierarchy)';
         }
+        return undefined;
       },
     })) as string;
   }
