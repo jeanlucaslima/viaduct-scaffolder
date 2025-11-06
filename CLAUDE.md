@@ -11,6 +11,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Invoked via `npm create viaduct@latest <dir>`
 - Interactive by default (using @clack/prompts), fully scriptable via flags
 - Generates Kotlin projects with Gradle wrapper, mise toolchains, and Viaduct plugins
+- ESM-only project (`"type": "module"` in package.json)
+- Built with `tsup` for fast bundling (TypeScript → JavaScript)
 
 ## Common Commands
 
@@ -40,11 +42,17 @@ npm run test
 # Link for local testing
 npm link
 
-# Create a test project
+# Create a test project (interactive)
 create-viaduct my-test-app
 
-# Or test directly with node
+# Test with all defaults (non-interactive)
+create-viaduct my-test-app --yes
+
+# Test directly with node (without npm link)
 node bin/create-viaduct.js my-test-app --yes
+
+# Clean up test projects
+rm -rf my-test-app
 ```
 
 ### Publishing
@@ -124,6 +132,9 @@ Soft failures (warn but continue):
 - `mise trust` fails → print manual instructions
 - Gradle wrapper generation fails → print instructions for mise or Foojay plugin
 
+**Soft-fail pattern:**
+The codebase uses a `tryRun` utility (in `src/lib/utils.ts`) for graceful error handling. This pattern allows operations like mise trust/install and gradle wrapper generation to fail without blocking the entire scaffolding process. When `soft: true`, the function returns `{ ok: boolean, value?, error? }` instead of throwing, enabling the CLI to warn users and provide manual instructions.
+
 ## Template Structure (cli-basic)
 
 Generated Kotlin project structure:
@@ -192,3 +203,4 @@ my-app/
 ### gradlew not executable
 - Run `chmod +x gradlew` in generated project
 - Generated projects should include executable bit, but git clone may reset it
+- git commit often
