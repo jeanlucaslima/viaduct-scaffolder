@@ -33,9 +33,10 @@ fun main(argv: Array<String>) {
     // Execute the GraphQL query
     val result = runBlocking {
         viaduct.execute(
-            ExecutionInput.newExecutionInput()
-                .query(query)
-                .build()
+            ExecutionInput.create(
+                operationText = query,
+                variables = emptyMap()
+            )
         )
     }
 
