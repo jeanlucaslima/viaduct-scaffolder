@@ -32,7 +32,11 @@ fun main(argv: Array<String>) {
 
     // Execute the GraphQL query
     val result = runBlocking {
-        viaduct.execute(ExecutionInput.create(query, emptyMap()))
+        viaduct.execute(
+            ExecutionInput.newExecutionInput()
+                .query(query)
+                .build()
+        )
     }
 
     // Output pretty-printed JSON result

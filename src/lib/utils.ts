@@ -79,3 +79,14 @@ export function packageNameToPath(packageName: string): string {
 export function getProjectName(dirPath: string): string {
   return path.basename(path.resolve(dirPath));
 }
+
+export async function commandExists(command: string): Promise<boolean> {
+  const result = await tryRun(
+    async () => {
+      const { execa } = await import('execa');
+      await execa('which', [command], { stdio: 'pipe' });
+    },
+    { soft: true }
+  );
+  return result.ok;
+}

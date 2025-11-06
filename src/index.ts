@@ -7,8 +7,8 @@ import { detectPackageManager, ensureEmptyDir, getProjectName, withSpinner } fro
 import { promptForOptions } from './lib/prompts.js';
 import { validateAndAdjustVersions, getDefaultVersions } from './lib/versions.js';
 import { copyTemplateDir, renderDir, createTemplateVariables } from './lib/template.js';
-import { writeMiseToml, tryMiseTrust, printMiseInstructions } from './lib/mise.js';
-import { installGradleWrapper } from './lib/gradle.js';
+import { writeMiseToml, autoSetupMise } from './lib/mise.js';
+import { installGradleWrapper, hasGradleWrapper } from './lib/gradle.js';
 
 const program = new Command();
 
@@ -143,25 +143,25 @@ async function main(directory: string | undefined, cliOptions: any): Promise<voi
 
   await withSpinner('Rendering templates', () => renderDir(finalOptions.dir, variables));
 
-  // Set up mise if requested
-  if (finalOptions.mise) {
-    await withSpinner('Writing mise.toml', () =>
-      writeMiseToml(finalOptions.dir, {
+  // Set up tooling (mise + gradle wrapper)
+  let wrapperInstalled = false;
+  await withSpinner('Installing toolchains & wrapper', async () => {
+    // Write mise.toml if requested
+    if (finalOptions.mise) {
+      await writeMiseToml(finalOptions.dir, {
         java: finalOptions.java,
         gradle: finalOptions.gradle,
-      })
-    );
+      });
 
-    const trusted = await tryMiseTrust(finalOptions.dir);
-    if (!trusted) {
-      printMiseInstructions();
+      // Auto-setup mise when using --yes or --verify
+      if (finalOptions.yes || finalOptions.verify) {
+        await autoSetupMise(finalOptions.dir);
+      }
     }
-  }
 
-  // Install Gradle wrapper
-  const wrapperInstalled = await withSpinner('Installing Gradle wrapper', () =>
-    installGradleWrapper(finalOptions.dir, finalOptions.gradle)
-  );
+    // Try to install Gradle wrapper
+    wrapperInstalled = await installGradleWrapper(finalOptions.dir, finalOptions.gradle);
+  });
 
   // Initialize git if requested
   if (finalOptions.git) {
@@ -177,23 +177,32 @@ async function main(directory: string | undefined, cliOptions: any): Promise<voi
   }
 
   // Verify if requested
-  if (finalOptions.verify && wrapperInstalled) {
-    await withSpinner('Running verification build', async () => {
-      await execa('./gradlew', ['clean', 'build'], {
-        cwd: finalOptions.dir,
-        stdio: 'inherit',
-      });
-    });
+  if (finalOptions.verify) {
+    const hasWrapper = await hasGradleWrapper(finalOptions.dir);
 
-    log.info('Running example query...');
-    await execa(
-      './gradlew',
-      ['-q', 'run', '--args', '{ greeting author }'],
-      {
-        cwd: finalOptions.dir,
-        stdio: 'inherit',
-      }
-    );
+    if (hasWrapper) {
+      await withSpinner('Running verification build', async () => {
+        await execa('./gradlew', ['clean', 'build'], {
+          cwd: finalOptions.dir,
+          stdio: 'inherit',
+        });
+      });
+
+      log.info('Running example query...');
+      await execa(
+        './gradlew',
+        ['-q', 'run', '--args', "{ greeting author }"],
+        {
+          cwd: finalOptions.dir,
+          stdio: 'inherit',
+        }
+      );
+    } else {
+      log.warn('Cannot verify: Gradle wrapper not found.');
+      log.info('You can still build the project using Foojay Toolchains:');
+      log.info('  cd ' + path.basename(finalOptions.dir));
+      log.info('  ./gradlew clean build');
+    }
   }
 
   // Print next steps
@@ -213,7 +222,7 @@ function buildNextStepsMessage(
 
   if (options.mise && !wrapperInstalled) {
     steps.push('');
-    steps.push('# Install toolchains and generate wrapper:');
+    steps.push('# Install toolchains and generate wrapper via mise:');
     steps.push('mise trust');
     steps.push('mise install');
     steps.push(`gradle wrapper --gradle-version=${options.gradle}`);
@@ -222,7 +231,7 @@ function buildNextStepsMessage(
   steps.push('');
   steps.push('# Build and run your app:');
   steps.push('./gradlew clean build');
-  steps.push('./gradlew -q run --args "{ greeting author }"');
+  steps.push("./gradlew -q run --args=\"'{ greeting author }'\"");
 
   if (options.ci === 'github') {
     steps.push('');

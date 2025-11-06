@@ -33,7 +33,7 @@ This will install:
 ./gradlew clean build
 
 # Run the application with a GraphQL query
-./gradlew -q run --args "{ greeting author }"
+./gradlew -q run --args="'{ greeting author }'"
 ```
 
 Expected output:
