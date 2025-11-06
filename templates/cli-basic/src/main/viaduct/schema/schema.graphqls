@@ -1,0 +1,11 @@
+extend type Query {
+  """
+  A simple greeting message
+  """
+  greeting: String @resolver
+
+  """
+  The author of the classic "Hello, World!" program
+  """
+  author: String @resolver
+}

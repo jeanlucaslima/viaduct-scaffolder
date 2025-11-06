@@ -1,0 +1,36 @@
+name: Gradle Build
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install mise
+      run: |
+        curl https://mise.run | sh
+        echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+    - name: Set up toolchains
+      run: |
+        mise trust
+        mise install
+
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
+
+    - name: Build with Gradle
+      run: ./gradlew clean build
+
+    - name: Run tests
+      run: ./gradlew test
+
+    - name: Run application
+      run: ./gradlew -q run --args "{ greeting author }"
